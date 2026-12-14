@@ -16,6 +16,19 @@
 
 </div>
 
+> **本仓库说明（BEIBEI1426 个人 fork，含 xaga 专属修改）**
+>
+> 本仓库 fork 自 [LingLuo17/AnyKernel3](https://github.com/LingLuo17/AnyKernel3)，除上游功能外，额外加入了 **Redmi Note 11T Pro（xaga / MT6895，HyperOS）专属**的修改，只影响 Android 12 + 5.10 的构建：
+>
+> 1. **v4l2 每帧分配回退（修复相机一开就重启）** —— `patches/xaga/v4l2-ctrl-request-complete-revert.patch`
+>    - 上游 `c3bf5129`（经 XagaForge `7b4c52fd` + `23f18ca`）把 `v4l2_ctrl_request_complete()` 对「没有 control 的 request」从直接返回改成每帧 `kzalloc` + bind 一个新 handler；
+>    - xaga 的 vendor media 栈（camsys / imgsys）仍按旧行为假设，构建出来的内核刷入后一打开相机就 kernel panic 重启，换 ramdisk 也救不了；
+>    - 本仓库在 `.github/workflows/build.yml` 中加入「回退 v4l2 每帧分配（xaga 相机 panic 修复）」步骤，编译前自动应用该补丁，应用失败会让构建直接报错，不会产出坏包；
+>    - 参照 [ESK-Project/android_kernel_xiaomi_mt6895](https://github.com/ESK-Project/android_kernel_xiaomi_mt6895) 提交 `cde9d859`（回退 v4l2 core 部分，保留 mtk_aie guard）；
+>    - 已验证 `android12-5.10-lts` 与 `android12-5.10-2026-10` 的 `drivers/media/v4l2-core/v4l2-ctrls.c` 内容一致（SHA256 `23EE9322…`），补丁 `git apply --check` 通过。
+>
+> 除上述修改外，构建逻辑与上游一致；其它设备或 5.15 / 6.1 / 6.6 / 6.12 的构建不受影响。
+
 ## 📖 Introduction
 
 Built upon [AnyKernel3](https://github.com/osm0sis/AnyKernel3), this repository uses GitHub Actions to automatically compile Android GKI kernels. It integrates multiple KernelSU variants and SUSFS kernel-level spoofing solutions Add practical patches such as ZRAM and BBG.
