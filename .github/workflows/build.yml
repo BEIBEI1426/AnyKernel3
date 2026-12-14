@@ -845,6 +845,31 @@ jobs:
           fi
           echo "DROIDSPACES_PATCHES=/tmp/Droidspaces-OSS/Documentation/resources/kernel-patches/GKI" >> $GITHUB_ENV
 
+      # xaga(MT6895) 相机一开就 kernel panic 的根因：
+      # 上游 c3bf5129（经 XagaForge 7b4c52fd + 23f18ca）让 v4l2_ctrl_request_complete()
+      # 对无 control 的 request 每帧 kzalloc + bind 新 handler，xaga vendor media 栈
+      # 仍按旧行为假设，camsys/imgsys 每帧完帧即崩溃。
+      # 参照 ESK android_kernel_xiaomi_mt6895 cde9d859 回退 v4l2 core 部分。
+      - name: 回退 v4l2 每帧分配（xaga 相机 panic 修复）
+        if: inputs.android_version == 'android12' && inputs.kernel_version == '5.10'
+        working-directory: ${{ env.KERNEL_ROOT }}/common
+        run: |
+          PATCH_FILE="$GITHUB_WORKSPACE/patches/xaga/v4l2-ctrl-request-complete-revert.patch"
+          if [ ! -f "$PATCH_FILE" ]; then
+            echo "::error::缺少 v4l2 回退补丁: $PATCH_FILE"
+            exit 1
+          fi
+          if ! grep -q "Create a new request so the driver can return controls" drivers/media/v4l2-core/v4l2-ctrls.c; then
+            echo "v4l2 每帧分配代码不存在（已回退或上游变更），跳过"
+            exit 0
+          fi
+          patch -p1 --batch --forward --no-backup-if-mismatch < "$PATCH_FILE"
+          if grep -q "Create a new request so the driver can return controls" drivers/media/v4l2-core/v4l2-ctrls.c; then
+            echo "::error::v4l2 回退补丁未生效"
+            exit 1
+          fi
+          echo "已回退 v4l2 每帧分配"
+
       - name: 备份基准 defconfig
         run: cp "$DEFCONFIG" "$DEFCONFIG.orig"
 
